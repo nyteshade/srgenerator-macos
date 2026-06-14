@@ -1,36 +1,58 @@
 import SwiftUI
+import AppKit
 
-/// Centralized menu-bar command definitions for SRGenerator.
-///
-/// SwiftUI provides the standard App / File / Edit / View / Window / Help
-/// menus automatically. This type is where we customize and extend them as
-/// character-management features land. The items below are intentional,
-/// disabled placeholders that establish the menu structure without wiring up
-/// any character logic yet.
+/// Menu-bar commands for SRGenerator, wired to the live library and the
+/// creation wizard.
 struct AppCommands: Commands {
+    let library: CharacterLibrary
+    let creation: CreationCoordinator
+
     var body: some Commands {
-        // Replace the default "New" item so the File menu is ready for
-        // document-style character commands.
+        // File menu: character document commands.
         CommandGroup(replacing: .newItem) {
             Button("New Character") {
-                // TODO: hook up character creation
+                creation.startNewCharacter()
             }
             .keyboardShortcut("n", modifiers: .command)
-            .disabled(true)
 
-            Button("Open Character…") {
-                // TODO: hook up character loading
+            Button("Import Character…") {
+                importCharacters()
             }
             .keyboardShortcut("o", modifiers: .command)
-            .disabled(true)
         }
 
-        // A dedicated top-level menu reserved for character actions.
+        // Dedicated top-level Character menu.
         CommandMenu("Character") {
-            Button("Roll Attributes") {
-                // TODO
+            Button("New Character") {
+                creation.startNewCharacter()
             }
-            .disabled(true)
+            .keyboardShortcut("n", modifiers: [.command, .shift])
+
+            Button("New NPC") {
+                creation.startNewCharacter(role: .npc)
+            }
+
+            Divider()
+
+            Button("New Campaign") {
+                library.upsert(Campaign(name: "New Campaign"))
+            }
+        }
+    }
+
+    /// Present an open panel and import the selected character document(s). The
+    /// app's user-selected-files entitlement permits reading these.
+    @MainActor
+    private func importCharacters() {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.prompt = "Import"
+        panel.message = "Choose SRGenerator character file(s) to import."
+        if panel.runModal() == .OK {
+            for url in panel.urls {
+                library.importCharacter(from: url)
+            }
         }
     }
 }
